@@ -1,0 +1,24 @@
+# PROD app target: the cloudflare-ddns container on the private network, plus an
+# end-to-end liveness probe of /healthz via the SHARED core blackbox-exporter
+# (on `monitoring`). `probe_success` is stronger than `up`: `up` only means
+# /metrics was scraped, the probe means the HTTP handler answered 2xx.
+scrape_configs:
+  - job_name: cloudflare-ddns
+    metrics_path: /metrics
+    static_configs:
+      - targets: ['cloudflare-ddns:8080']
+
+  - job_name: blackbox-app
+    metrics_path: /probe
+    params:
+      module: [http_2xx]
+    static_configs:
+      - targets: ['http://cloudflare-ddns:8080/healthz']
+        labels: { name: app }
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: __param_target
+      - source_labels: [__param_target]
+        target_label: instance
+      - target_label: __address__
+        replacement: 'blackbox-exporter:9115'
