@@ -1,0 +1,16 @@
+# cloudflare-ddns datasource — SINGLE SOURCE for the dev Grafana AND the central
+# (pi-infra core) Grafana. The service name `cloudflare-ddns-prometheus` resolves
+# the same in dev (dev-net) and prod (monitoring), so this file is used verbatim
+# in both. The sync-pi-infra action copies it to
+# core/grafana/provisioning/datasources/cloudflare-ddns.yml.
+apiVersion: 1
+
+datasources:
+  - name: cloudflare-ddns · Metrics
+    uid: prometheus-cloudflare-ddns
+    type: prometheus
+    access: proxy
+    url: http://cloudflare-ddns-prometheus:9090
+    jsonData:
+      timeInterval: 15s
+      httpMethod: POST

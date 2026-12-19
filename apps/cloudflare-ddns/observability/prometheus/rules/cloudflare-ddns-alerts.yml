@@ -1,0 +1,39 @@
+# Alert rules for cloudflare-ddns, loaded by the app's own Prometheus and routed
+# to the shared core Alertmanager (prod). In dev there is no Alertmanager, so the
+# alerts are only visible in the Prometheus UI (/alerts).
+groups:
+  - name: cloudflare-ddns
+    rules:
+      - alert: CloudflareDdnsDown
+        expr: up{job="cloudflare-ddns"} == 0
+        for: 5m
+        labels: { severity: critical }
+        annotations:
+          summary: cloudflare-ddns is not being scraped
+          description: "Prometheus cannot scrape cloudflare-ddns /metrics for 5m."
+
+      - alert: CloudflareDdnsNoSuccess
+        # No successful check for more than 2 intervals (+grace). last_success is
+        # in seconds; 650s covers the default 300s interval with margin.
+        expr: time() - cloudflare_ddns_last_success_timestamp_seconds > 650
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: cloudflare-ddns has not completed a successful check recently
+          description: "No successful DDNS check in over ~2 intervals."
+
+      - alert: CloudflareDdnsErrors
+        expr: sum(rate(cloudflare_ddns_errors_total[15m])) > 0
+        for: 15m
+        labels: { severity: warning }
+        annotations:
+          summary: cloudflare-ddns is reporting errors
+          description: "cloudflare-ddns has a sustained error rate over 15m (see stage label)."
+
+      - alert: CloudflareDdnsProbeDown
+        expr: probe_success{name="app"} == 0
+        for: 2m
+        labels: { severity: critical }
+        annotations:
+          summary: cloudflare-ddns /healthz probe failing
+          description: "The blackbox probe of cloudflare-ddns /healthz has failed for 2m."

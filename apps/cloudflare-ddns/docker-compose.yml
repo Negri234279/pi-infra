@@ -1,0 +1,100 @@
+# ─────────────────────────────────────────────────────────────
+# cloudflare-ddns — PROD stack for the shared Raspberry Pi (pi-infra).
+#
+# Lean pattern (apps/_template): the app + its OWN Prometheus. Logs are captured
+# centrally by the core Alloy (tails all containers → core Loki); Grafana,
+# blackbox-exporter and Alertmanager are the core's and reused via the external
+# `monitoring` network. No Grafana / Loki / Tempo / Alloy here.
+#
+# This folder is the source of truth in the cloudflare-ddns repo (infra/prod/)
+# and is synced into pi-infra/apps/cloudflare-ddns/ by the sync-pi-infra action,
+# which is why the obs mounts use ./observability (valid post-sync).
+# Secrets live in cloudflare-ddns.env on the Pi only (gitignored; see the
+# .example).
+# ─────────────────────────────────────────────────────────────
+name: cloudflare-ddns
+
+services:
+  # ── App ──────────────────────────────────────────────────────
+  # Pulled from Docker Hub (built by .github/workflows/release-and-docker.yml).
+  cloudflare-ddns:
+    image: negrii/cloudflare-ddns:latest
+    container_name: cloudflare-ddns
+    pull_policy: always
+    restart: unless-stopped
+    env_file:
+      - path: ./cloudflare-ddns.env
+        required: false
+    environment:
+      METRICS_ADDR: 0.0.0.0:8080
+      CF_STATE_FILE: /data/last_ip
+      TZ: ${TZ:-Europe/Madrid}
+    volumes:
+      - cloudflare-ddns-data:/data
+    # --- Hardening ---
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    read_only: true
+    tmpfs:
+      - /tmp:size=8m
+    # cloudflare-ddns-net: scraped by its Prometheus. monitoring: reachable by
+    # the core blackbox-exporter (/healthz probe).
+    networks: [cloudflare-ddns-net, monitoring]
+    logging:
+      driver: json-file
+      options: { max-size: '10m', max-file: '3' }
+    deploy:
+      resources:
+        limits: { cpus: '0.25', memory: 64m }
+    labels:
+      - com.centurylinklabs.watchtower.enable=true
+      - homepage.group=Apps
+      - homepage.name=Cloudflare DDNS
+      - homepage.icon=mdi-dns
+      - homepage.description=Dynamic DNS updater for Cloudflare
+      - homepage.docker.container=cloudflare-ddns
+      - homepage.widget.type=customapi
+      - homepage.widget.url=http://cloudflare-ddns:8080/healthz
+
+  # ── The app's own Prometheus ─────────────────────────────────
+  cloudflare-ddns-prometheus:
+    image: prom/prometheus:v3.5.0
+    container_name: cloudflare-ddns-prometheus
+    restart: unless-stopped
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+      - '--storage.tsdb.retention.time=15d'
+      - '--storage.tsdb.retention.size=512MB'
+      - '--web.enable-lifecycle'
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./observability/prometheus/rules:/etc/prometheus/rules:ro
+      - ./scrape.d:/etc/prometheus/scrape.d:ro
+      - cloudflare-ddns-prometheus-data:/prometheus
+    # cloudflare-ddns-net: scrape the app privately. monitoring: queried by the
+    # central Grafana as the `prometheus-cloudflare-ddns` datasource.
+    networks: [cloudflare-ddns-net, monitoring]
+    logging:
+      driver: json-file
+      options: { max-size: '10m', max-file: '3' }
+    deploy:
+      resources:
+        limits: { cpus: '0.25', memory: 256m }
+
+volumes:
+  cloudflare-ddns-data:
+    name: cloudflare-ddns-data
+  cloudflare-ddns-prometheus-data:
+    name: cloudflare-ddns-prometheus-data
+
+networks:
+  # Private: app ↔ its own Prometheus.
+  cloudflare-ddns-net:
+    name: cloudflare-ddns-net
+  # Shared, created once by pi-infra's scripts/create-network.sh — joined, not created.
+  monitoring:
+    external: true
+    name: monitoring
