@@ -9,6 +9,17 @@
 # Flip to true only for a deliberate, supervised upgrade run.
 pve_apt_upgrade: false
 
+# ── Guest storage (VM disks + LXC rootfs) ────────────────────────────────────
+# The node is installed on ZFS (RAID1 mirror, pool `rpool`), so the installer creates
+# `local-zfs` (zfspool → rpool/data) for guest disks — there is NO `local-lvm`.
+# `local` (dir, /var/lib/vz) still holds ISOs / LXC templates / cloud images.
+# Every role that places a guest disk reads this one knob; the playbooks' preflight
+# fails early if it is not an active storage (`pvesm status`).
+pve_guest_storage: local-zfs
+pve_exporter_lxc_storage: "{{ pve_guest_storage }}"
+dev_vm_disk_storage: "{{ pve_guest_storage }}"
+dev_vm_template_disk_storage: "{{ pve_guest_storage }}"
+
 # ── pve-exporter LXC (job `pve`) ───────────────────────────────────────────
 # The PVE REST-API exporter runs as a lightweight LXC ON this node (it used to be a
 # Docker container on the rpi5 hub). The hub's Prometheus scrapes it at

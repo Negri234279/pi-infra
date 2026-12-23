@@ -21,7 +21,7 @@ dev_vm_template_image_file: noble-server-cloudimg-amd64.img
 
 # Where the imported root disk lands, and which bridge the NIC attaches to. Same
 # storage/bridge the rest of this node already uses.
-dev_vm_template_disk_storage: local-lvm
+dev_vm_template_disk_storage: local-zfs
 dev_vm_template_bridge: vmbr0
 
 # Template shell only — actual dev-VM sizing is set on the clone by the `dev_vm` role.

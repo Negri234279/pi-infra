@@ -16,7 +16,7 @@ dev_vm_clone_from_vmid: "{{ dev_vm_template_vmid }}"   # the template built abov
 dev_vm_cores: 6
 dev_vm_memory_mb: 16384
 dev_vm_disk_gb: 100
-dev_vm_disk_storage: local-lvm
+dev_vm_disk_storage: local-zfs
 
 # STATIC IP so VSCode Remote-SSH from the W11 box always finds it. MUST be a FREE LAN
 # address (the pve-exporter LXC already holds .15). CIDR form, e.g. 192.168.1.20/24.

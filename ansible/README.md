@@ -41,6 +41,11 @@ ssh-copy-id root@192.168.1.14
 ansible -m ping proxmox                                 # expect: pve | SUCCESS
 ```
 
+> **Storage.** The node is installed on **ZFS (RAID1)**, so guest disks go to
+> `local-zfs` (there is no `local-lvm`). One knob, `pve_guest_storage` in
+> `inventory/group_vars/proxmox.yml`, feeds the LXC rootfs and the dev VM/template
+> disks; both playbooks fail fast if it isn't an active storage in `pvesm status`.
+
 ## Bootstrap the Proxmox node
 
 Proxmox freshly installed, nothing changed → run the whole thing:

@@ -17,6 +17,16 @@
 - name: Create the dev VM on the Proxmox node
   hosts: proxmox
   gather_facts: true
+  pre_tasks:
+    - name: Preflight — guest storage exists and is active
+      ansible.builtin.command: "pvesm status --storage {{ pve_guest_storage }}"
+      register: pve_storage_check
+      changed_when: false
+      failed_when: >-
+        pve_storage_check.rc != 0 or
+        (pve_storage_check.stdout_lines | select('search', '^' ~ pve_guest_storage ~ '\\s+\\S+\\s+active')
+         | list | length) == 0
+      tags: [always]
   roles:
     - role: dev_vm_template
       tags: [template]
