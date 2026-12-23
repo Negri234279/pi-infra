@@ -14,6 +14,11 @@ dev_vm_clone_from_vmid: "{{ dev_vm_template_vmid }}"   # the template built abov
 # Sizing — 6 vCPU / 16 GB / 100 GB. cloud-init's growpart expands the root
 # filesystem to fill the resized disk on first boot.
 dev_vm_cores: 6
+# vCPU model. `host` passes the real CPU flags through (SSE4.2, AVX2, AES…). Without
+# it, `qm` defaults to kvm64, which lacks SSE4.2 → Bun-based tools such as the Claude
+# Code CLI refuse to start ("this CPU is missing SSE4.2 support"). Single-node
+# cluster, so there is no live-migration reason to pick a generic model.
+dev_vm_cpu_type: host
 dev_vm_memory_mb: 16384
 dev_vm_disk_gb: 100
 dev_vm_disk_storage: local-zfs

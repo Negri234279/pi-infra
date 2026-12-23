@@ -90,6 +90,32 @@
         path: "/tmp/dev-vm-{{ dev_vm_vmid }}.pub"
         state: absent
 
+# ── CPU model: enforced on EVERY run, not just at creation, so an existing VM built
+# before this knob (kvm64) is corrected too. A CPU change only takes effect after a
+# full stop/start, so a running VM is rebooted (`qm reboot` = clean ACPI/agent
+# shutdown + start), only when the model actually changed.
+- name: Read the VM's current CPU model
+  ansible.builtin.shell: "qm config {{ dev_vm_vmid }} | awk -F': ' '/^cpu:/ {print $2}'"
+  register: dev_vm_cpu_current
+  changed_when: false
+
+- name: Set the CPU model to {{ dev_vm_cpu_type }}
+  ansible.builtin.command: "qm set {{ dev_vm_vmid }} --cpu {{ dev_vm_cpu_type }}"
+  register: dev_vm_cpu_set
+  when: (dev_vm_cpu_current.stdout | trim) != dev_vm_cpu_type
+
+- name: Get the VM status
+  ansible.builtin.command: "qm status {{ dev_vm_vmid }}"
+  register: dev_vm_status_cpu
+  changed_when: false
+  when: dev_vm_cpu_set is changed
+
+- name: Reboot the VM so the new CPU model applies
+  ansible.builtin.command: "qm reboot {{ dev_vm_vmid }} --timeout 120"
+  when:
+    - dev_vm_cpu_set is changed
+    - "'status: running' in dev_vm_status_cpu.stdout"
+
 # ── Make sure it is running, then wait for SSH ───────────────────────────────
 - name: Get the VM status
   ansible.builtin.command: "qm status {{ dev_vm_vmid }}"
