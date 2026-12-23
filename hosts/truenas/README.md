@@ -90,6 +90,8 @@ SNMP was rejected (it can't see ZFS/SMART) and a standalone Graphite/Whisper TSD
 | TrueNAS (midclt) | netdata → Graphite Reporting Exporter | `ansible/roles/truenas_reporting_exporter` |
 | TrueNAS (Docker) | `graphite-exporter` container (`docker-compose.yml`) | `ansible/roles/truenas_docker_stack` |
 | Hub Prometheus | job `truenas` (`192.168.1.18:9108`) | `core/prometheus/prometheus.yml` |
+| TrueNAS (Docker) | `cadvisor` container — per-container CPU/RAM **by name** (`:9338`) | `ansible/roles/truenas_docker_stack` |
+| Hub Prometheus | job `cadvisor-nas` (`192.168.1.18:9338`) → dashboard *TrueNAS Scale / Memoria y contenedores* | `core/prometheus/prometheus.yml` |
 | Hub Prometheus | alerts (group `truenas`) | `core/prometheus/rules/truenas-alerts.yml` |
 | Hub Grafana | dashboards (folder "nas") | `core/grafana/dashboards/nas/truenas-*.json` |
 | TrueNAS (midclt) | OS **syslog** → hub Alloy `:1514` → Loki (`{source="truenas"}`) | `ansible/roles/truenas_syslog` |

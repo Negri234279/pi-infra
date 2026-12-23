@@ -28,6 +28,36 @@ services:
       timeout: 5s
       retries: 3
 
+  # Per-container CPU / memory / network, BY NAME. netdata's cgroup metrics (job `truenas`) only
+  # carry the 12-char container id (cgroup_bf58832be1cb), so Grafana could not say which app eats
+  # the "Services" RAM the TrueNAS UI shows. cAdvisor labels every series with name=<container>
+  # (+ compose project), scraped by the hub as job `cadvisor-nas` (192.168.1.18:9338). Same flags
+  # as the hub's cadvisor, so core/grafana/dashboards/cadvisor.json works against it too.
+  # TrueNAS keeps the Docker data-root on the apps pool (/mnt/.ix-apps/docker), NOT
+  # /var/lib/docker — mount it there so cAdvisor finds the container layer metadata.
+  cadvisor:
+    image: gcr.io/cadvisor/cadvisor:v0.55.1
+    container_name: cadvisor
+    restart: unless-stopped
+    command:
+      - "--housekeeping_interval=30s"
+      - "--docker_only=true"
+      - "--store_container_labels=false"
+      - "--whitelisted_container_labels=com.docker.compose.project,com.docker.compose.service"
+      - "--disable_metrics=disk,tcp,udp,sched,process,hugetlb,referenced_memory,cpu_topology,resctrl,advtcp"
+    privileged: true
+    devices:
+      - /dev/kmsg
+    ports:
+      - "9338:8080"
+    volumes:
+      - /:/rootfs:ro
+      - /var/run:/var/run:ro
+      - /sys:/sys:ro
+      - /mnt/.ix-apps/docker/:/var/lib/docker:ro
+      - /dev/disk/:/dev/disk:ro
+    mem_limit: 256m
+
   # ── Multimedia (Jellyfin / *arr) — placeholder for a later phase. When added, they
   #    serve files off the pool and can be scraped/annotated the same way. Left commented
   #    so this file stays a pure observability stack for now.

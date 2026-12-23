@@ -172,3 +172,41 @@ groups:
         annotations:
           summary: "A NAS pool hasn't been scrubbed recently"
           description: "No ZFS scrub finished on a NAS pool in >40 days (or it has never run) — bit-rot would go undetected. Add/enable a monthly Scrub Task in TrueNAS → Data Protection → Scrub Tasks."
+
+      # ── Memory (cAdvisor on the NAS, job cadvisor-nas) ─────────────────────────────────────────
+      # Dashboard: NAS → TrueNAS Scale / Memoria y contenedores (uid truenas-memory).
+      - alert: NasContainerMemoryNearLimit
+        # A container with a mem_limit is pinned against it → the kernel OOM-kills inside it next.
+        # `< 1e15` drops containers whose "limit" is the unlimited sentinel.
+        expr: |
+          100 * sum by (name) (container_memory_working_set_bytes{job="cadvisor-nas", name!=""})
+            / sum by (name) (container_spec_memory_limit_bytes{job="cadvisor-nas", name!=""} > 0 < 1e15)
+          > 95
+        for: 30m
+        labels:
+          severity: warning
+        annotations:
+          summary: "NAS container {{ $labels.name }} is at its memory limit"
+          description: "{{ $labels.name }} has used {{ $value | printf \"%.0f\" }}% of its mem_limit for >30m — it will be OOM-killed (or is thrashing). Raise its limit or reduce its load. See the TrueNAS Memoria y contenedores dashboard."
+
+      - alert: NasContainerOomKilled
+        expr: sum by (name) (increase(container_oom_events_total{job="cadvisor-nas", name!=""}[15m])) > 0
+        labels:
+          severity: warning
+        annotations:
+          summary: "OOM kill inside NAS container {{ $labels.name }}"
+          description: "The kernel OOM-killed a process in {{ $labels.name }} in the last 15 minutes ({{ $value | printf \"%.0f\" }} event(s)). Check its memory limit / usage on the TrueNAS Memoria y contenedores dashboard."
+
+      - alert: NasMemoryLow
+        # The NAS has NO swap: once MemAvailable is gone the global OOM killer picks a victim
+        # (could be middlewared or an app). ARC is reclaimable, so this only fires when apps +
+        # services have genuinely squeezed it.
+        expr: |
+          100 * max(truenas_truenas_truenas_meminfo_available_available{job="truenas"})
+            / max(truenas_truenas_truenas_meminfo_total_total{job="truenas"}) < 8
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: "NAS available memory below 8%"
+          description: "Only {{ $value | printf \"%.1f\" }}% of the NAS RAM is available (no swap) — the kernel may start OOM-killing processes. See the TrueNAS Memoria y contenedores dashboard for the biggest consumers."

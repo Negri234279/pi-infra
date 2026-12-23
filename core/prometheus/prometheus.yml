@@ -228,6 +228,19 @@ scrape_configs:
     static_configs:
       - targets: ["cadvisor:8080"]
 
+  # Per-container metrics ON the TrueNAS box, by container name (hosts/truenas/docker-compose.yml,
+  # deployed by ansible role truenas_docker_stack). instance is pinned to "truenas" so dashboards
+  # can select the NAS with a readable value; host=truenas matches the `truenas` job.
+  - job_name: cadvisor-nas
+    scrape_interval: 30s
+    static_configs:
+      - targets: ["192.168.1.18:9338"]
+        labels:
+          host: truenas
+    relabel_configs:
+      - target_label: instance
+        replacement: truenas
+
   # NVMe SMART health via smartctl-exporter (see core/docker-compose.yml). Polls
   # the drive itself; internal-only on the monitoring network.
   - job_name: smartctl
