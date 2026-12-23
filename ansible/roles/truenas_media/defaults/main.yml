@@ -56,6 +56,18 @@ truenas_media_provision_metrics: true
 # subnet) so the qbittorrent-exporter container bypasses auth. Docker's default bridges live in
 # 172.16.0.0/12; narrow this if you pin the `media` network to a fixed subnet.
 truenas_media_bridge_subnet: "172.16.0.0/12"
+
+# Bazarr ≥ 1.6.3 raises a health issue ("Host name checking disabled") while general.allowed_hosts is
+# empty — it then answers ANY Host header (DNS-rebinding exposure) and the ArrHealthIssues alert fires.
+# List every name Bazarr is reached by: the NPM subdomain, the NAS LAN IP (homepage widget /
+# siteMonitor), the compose service name (bazarr-exporter → http://bazarr:6767) and loopback. Matched
+# WITHOUT the port. Any other Host gets HTTP 400. Add a name here if you reach Bazarr another way.
+truenas_media_bazarr_allowed_hosts:
+  - bazarr.negri.es
+  - 192.168.1.18
+  - bazarr
+  - localhost
+  - 127.0.0.1
 # Extra files synced next to the compose for observability (log shipper + gluetun control-server auth).
 truenas_media_alloy_src: "{{ playbook_dir }}/../../hosts/truenas/alloy-media.config.alloy"
 truenas_media_gluetun_auth_src: "{{ playbook_dir }}/../../hosts/truenas/config/gluetun/auth-config.toml"

@@ -254,6 +254,38 @@
           ansible.builtin.set_fact:
             truenas_media_keys: "{{ truenas_media_keys | combine({'BAZARR_KEY': (truenas_media_bazarr_cfg.content | b64decode | regex_findall('apikey[\"\\s:=]+([a-zA-Z0-9]+)') | first | default('')) }) }}"
 
+        # general.allowed_hosts (see truenas_media_bazarr_allowed_hosts in defaults). Same pattern as
+        # qBittorrent below: edit only while STOPPED — Bazarr rewrites config.yaml on shutdown.
+        - name: Check Bazarr's allowed_hosts
+          ansible.builtin.set_fact:
+            truenas_media_bazarr_hosts_ok: >-
+              {{ ((truenas_media_bazarr_cfg.content | b64decode | from_yaml).general.allowed_hosts | default([]) | sort)
+                 == (truenas_media_bazarr_allowed_hosts | sort) }}
+          when: truenas_media_bazarr_find.files[0].path is search('config\\.yaml$')
+
+        - name: Apply Bazarr allowed_hosts (stop → edit → start)
+          when:
+            - truenas_media_bazarr_hosts_ok is defined
+            - not truenas_media_bazarr_hosts_ok
+          block:
+            - name: Stop Bazarr so the config edit persists
+              ansible.builtin.command:
+                argv: [docker, compose, -f, "{{ truenas_media_dir }}/docker-compose.yml", stop, bazarr]
+              changed_when: true
+
+            # Replaces the key plus any existing list items ("  allowed_hosts: []" or a "  - x" list
+            # under it) inside the 2-space-indented `general:` block.
+            - name: Set general.allowed_hosts
+              ansible.builtin.replace:
+                path: "{{ truenas_media_bazarr_find.files[0].path }}"
+                regexp: '^  allowed_hosts:.*\n(?:  - .*\n)*'
+                replace: "  allowed_hosts:\n{% for h in truenas_media_bazarr_allowed_hosts %}  - {{ h }}\n{% endfor %}"
+
+            - name: Start Bazarr again
+              ansible.builtin.command:
+                argv: [docker, compose, -f, "{{ truenas_media_dir }}/docker-compose.yml", start, bazarr]
+              changed_when: true
+
     # qBittorrent WebUI: whitelist the LAN so homepage connects without a password. Edit the conf
     # while the container is STOPPED — qBittorrent rewrites its conf on graceful exit, so an edit
     # made while running would be overwritten.
