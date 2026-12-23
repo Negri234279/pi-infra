@@ -63,3 +63,4 @@ dev_vm_memory_mb: 8192            # 8 GB RAM (role default is 16 GB)
 dev_vm_authorized_keys:
   - "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFPFPnG6x6QP5OBpEvQI+mytQyFETzxp9tLx/BqPoES4 negrii@Negrii"
   - "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIMAVCKiDd4xJNUCOKysqVqI9lvzufr5/l6PwzCXpbmK8 negri@rpi5"
+  - "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAxHQ3RKlYiwByHB8qL2kM6evAr3A+6TI0voiv+Ej1mL negrii@portatil"
