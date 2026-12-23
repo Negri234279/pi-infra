@@ -20,6 +20,9 @@
 set -u
 
 QBT_URL="${QBT_URL:-http://gluetun:8080}"
+# qBittorrent calls are forced to IPv4 (curl -4): inside the Docker network `gluetun` resolves to
+# its IPv6 ULA first (alpine 3.25's curl prefers it), and qBittorrent's auth-bypass whitelist
+# (WebUI\AuthSubnetWhitelist) only lists IPv4 ranges → 403, and every cycle read "unreachable".
 GLUETUN_URL="${GLUETUN_URL:-http://gluetun:8000}"
 AIRVPN_STATUS_URL="${AIRVPN_STATUS_URL:-https://airvpn.org/api/status/}"
 SLOW_MBPS="${SLOW_MBPS:-1}"
@@ -150,7 +153,7 @@ slow_since=0
 last_switch=0
 
 while true; do
-  info=$(curl -sf --max-time 10 "${QBT_URL}/api/v2/transfer/info" 2>/dev/null)
+  info=$(curl -4 -sf --max-time 10 "${QBT_URL}/api/v2/transfer/info" 2>/dev/null)
   if [ -z "$info" ]; then
     log "qBittorrent unreachable at ${QBT_URL} — skipping this cycle"
     sleep "$POLL_SECONDS"; continue
@@ -160,7 +163,7 @@ while true; do
 
   # Count actively-downloading torrents that have at least one seeder in the swarm — a slow torrent
   # with num_complete=0 has nobody to download from, so switching the VPN wouldn't help.
-  tor=$(curl -sf --max-time 10 "${QBT_URL}/api/v2/torrents/info?filter=downloading" 2>/dev/null)
+  tor=$(curl -4 -sf --max-time 10 "${QBT_URL}/api/v2/torrents/info?filter=downloading" 2>/dev/null)
   active=$(printf '%s' "$tor" | jq '[.[] | select((.num_complete // 0) >= 1)] | length' 2>/dev/null)
   [ -z "$active" ] && active=0
 

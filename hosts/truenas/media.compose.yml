@@ -193,7 +193,7 @@ services:
   # VPN_SERVER_COUNTRIES (on gluetun above) MUST list several. OPT-IN: idles unless
   # VPN_AUTOSWITCH_ENABLED=true. Logs go to Loki via media-alloy (job="media"). See autoswitch.sh.
   vpn-autoswitch:
-    image: alpine:3.20
+    image: alpine:3.25
     container_name: vpn-autoswitch
     restart: unless-stopped
     depends_on:
