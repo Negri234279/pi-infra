@@ -67,6 +67,27 @@
       changed_when: true
       notify: Restart coolercontrold
 
+# `make dkms/install` only builds for the RUNNING kernel, and DKMS's own kernel hook
+# only fires for kernels installed AFTER the module was registered. So a kernel that
+# landed earlier in the same run (proxmox_postinstall's dist-upgrade) is left without
+# the driver → after the reboot into it, nct6687 is missing and CoolerControl has no
+# PWM channels. Build it for every installed kernel that has headers but lacks it.
+- name: Build nct6687 for every installed kernel that is missing it
+  ansible.builtin.shell: |
+    set -eu
+    for build in /lib/modules/*/build; do
+      [ -e "$build" ] || continue
+      k=$(basename "$(dirname "$build")")
+      if ! modinfo -k "$k" nct6687 >/dev/null 2>&1; then
+        dkms autoinstall -k "$k"
+        echo "BUILT $k"
+      fi
+    done
+  args:
+    executable: /bin/bash
+  register: cc_dkms_all
+  changed_when: "'BUILT' in cc_dkms_all.stdout"
+
 # ── Load it now (a reboot would also do it, but avoid forcing one) ──────────
 - name: Unload the conflicting nct6683 module if it is currently bound
   ansible.builtin.command: modprobe -r nct6683
