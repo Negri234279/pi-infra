@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Pull the latest repo and apply it to the running stack — idempotent, safe to run
-# on a timer (see scripts/systemd/). Exits early when there's nothing new.
+# repeatedly (the GitHub Action runs it on every push). Exits early when there's nothing new.
 #
 # Handles the bind-mount gotcha: configs are mounted into containers, so a changed
 # YAML does NOT make `docker compose up -d` recreate the container. We diff the pulled

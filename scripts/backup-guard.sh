@@ -35,6 +35,8 @@ write_metric() {  # $1 = 1|0
     echo "# TYPE pi_backup_container_running gauge"
     echo "pi_backup_container_running{name=\"$NAME\"} $1"
   } > "$tmp"
+  # mktemp creates 0600; node-exporter runs as nobody and would skip the file (scrape_error=1).
+  chmod 0644 "$tmp"
   mv -f "$tmp" "$METRIC_FILE"
 }
 

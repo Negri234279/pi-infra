@@ -1,8 +1,8 @@
 name: Deploy to Pi
 
 # Push-based deploy: on every push to main, connect to the home network through the
-# wg-easy WireGuard VPN and run scripts/deploy.sh on the Pi over SSH. Same script the
-# systemd timer runs — this just makes it instant instead of polling every 5 minutes.
+# wg-easy WireGuard VPN and run scripts/deploy.sh on the Pi over SSH. This is the ONLY
+# deploy path (the old polling systemd timer was removed on 2026-12-23).
 #
 # Required repo secrets (Settings → Secrets and variables → Actions):
 #   WIREGUARD_CONFIG  Client .conf downloaded from the wg-easy admin UI for a peer

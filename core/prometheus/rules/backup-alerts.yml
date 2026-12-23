@@ -54,7 +54,9 @@ groups:
         # `for` is deliberately long: the NAS can be off for a while (the container can't
         # mount its NFS repo then and stays down until the guard restarts it), and that is
         # normal — only a container that stays down for hours is worth paging about.
-        expr: pi_backup_container_running == 0
+        # absent(): the guard itself isn't running (not installed / not executable). Otherwise this
+        # alert would stay silent forever, which is what happened from 2026-09-21 to 2026-12-23.
+        expr: pi_backup_container_running == 0 or absent(pi_backup_container_running)
         for: 6h
         labels:
           severity: warning
