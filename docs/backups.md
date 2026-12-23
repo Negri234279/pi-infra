@@ -250,13 +250,19 @@ now measured automatically, with manual drills for the full proof.
 | Layer | What it checks | Metric | Alert |
 |---|---|---|---|
 | restic integrity | `restic check` structure + 1/7 of pack **data** re‑hashed nightly (full repo weekly) | `pi_backup_check_success` / `pi_backup_last_check_timestamp_seconds` | `BackupIntegrityCheckFailed` (crit), `BackupIntegrityCheckStale` |
-| restic restorability | monthly **restore drill**: restore latest DB dump + load it into a throwaway postgres, count DBs | `pi_backup_restore_drill_success` / `_databases` / `_last_..._timestamp_seconds` | `BackupRestoreDrillFailed` (crit), `BackupRestoreDrillStale` |
+| restic restorability (per stack) | monthly **DR-readiness drill**: restore + verify the priority stacks — **powerlog** (dump loads into a throwaway postgres AND the `powerlog` DB exists; redis + secrets restored), **coreforge** (SQLite `PRAGMA integrity_check` ok + has tables + secret), **monitoring** (grafana.db restored + core `.env`/compose captured) | `pi_backup_dr_stack{stack=…}` / `pi_backup_restore_drill_success` / `_last_..._timestamp_seconds` / `_pg_load_skipped` | `BackupRestoreDrillFailed` (crit, per-stack), `BackupRestoreDrillStale` |
 | ZFS at rest | per‑pool **scrub** age + errors (re‑reads every block, auto‑repairs on tank) | `…_scrub_<pool>_age_seconds` / `…_errors` (job=truenas) | `TrueNasScrubErrors` (crit), `TrueNasScrubStale` |
 | apps backup chain | daily ZFS snapshot on the SSD **and** its replication to tank are fresh | `…_backup_snapshot_apps_nextcloud_age_seconds`, `…_tank_backups_apps_nextcloud_age_seconds` | `BackupAppsSnapshotStale`, `BackupAppsReplicaStale` |
 
 The restore drill runs monthly in the `backup` container (`restore-drill.sh`, cron
 `RESTORE_DRILL_CRON`, default `30 4 1 * *`). Run one on demand:
 `docker compose exec backup /usr/local/bin/restore-drill.sh`.
+All of these are on the **Pi · backups** dashboard, row *Verificación 3‑2‑1*.
+
+If the throwaway postgres can't start (a docker/image problem, not a backup fault), powerlog is
+still counted OK on the file‑level proof alone, so no false alarm fires. That fallback is flagged by
+`pi_backup_restore_drill_pg_load_skipped=1` ("Carga Postgres omitida" on the dashboard). If it stays
+1, the real DB‑load proof isn't being exercised.
 
 ### Manual drills (the real proof)
 
@@ -267,7 +273,8 @@ restic restore latest --include /dump/postgres --target /tmp/drill
 gunzip -t /tmp/drill/dump/postgres/pg_dumpall.sql.gz        # dump not truncated
 gunzip -c /tmp/drill/dump/postgres/pg_dumpall.sql.gz | head  # eyeball the SQL
 ```
-(The automated drill does exactly this + loads it into a throwaway postgres and counts DBs.)
+(The automated drill does this for powerlog, coreforge and monitoring, and also loads the dump into a
+throwaway postgres and asserts the `powerlog` DB exists.)
 
 **NAS apps (ZFS) — browse or clone a snapshot, no VM needed:**
 ```bash
@@ -293,6 +300,9 @@ using `RESTIC_PASSWORD` from your password manager) → `docker compose up -d` �
 this occasionally (e.g. quarterly); it exercises the parts the file‑level drills don't (networks,
 secrets, compose wiring). For the NAS apps, the `zfs clone` drill above already covers restorability,
 so a VM is rarely needed there.
+
+> **Status:** not rehearsed yet. Everything it needs is in place (repo, offline `RESTIC_PASSWORD`,
+> procedure C); it is deliberately left to be run by hand when the VM is spun up.
 
 ## Future (the offsite "1" of 3‑2‑1)
 

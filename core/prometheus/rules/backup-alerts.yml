@@ -112,15 +112,15 @@ groups:
           description: "The last passing `restic check` was {{ $value | humanizeDuration }} ago — integrity verification has stalled. Check `docker logs backup`."
 
       - alert: BackupRestoreDrillFailed
-        # The monthly restore drill (restore-drill.sh) couldn't restore the latest snapshot's DB dump
-        # and load it into a throwaway postgres → the backups are NOT provably restorable.
-        expr: pi_backup_restore_drill_success == 0
+        # The monthly DR-readiness drill (restore-drill.sh) couldn't restore a priority stack from the
+        # latest snapshot — per-stack so the alert names which one (powerlog/coreforge/monitoring).
+        expr: pi_backup_dr_stack == 0
         for: 15m
         labels:
           severity: critical
         annotations:
-          summary: "Backup restore drill failed"
-          description: "The automated restore drill failed to restore + load the latest Postgres dump ({{ $value }}). Investigate before you actually need a restore. See docs/backups.md (Verify & restore)."
+          summary: "DR drill: the {{ $labels.stack }} stack did not restore"
+          description: "The monthly DR-readiness drill could not restore+verify the {{ $labels.stack }} stack from the latest snapshot. Investigate before you actually need it. See docs/backups.md (Verifying the backups work)."
 
       - alert: BackupRestoreDrillStale
         # Drill runs monthly; >40d without a successful one means it stopped running or keeps failing.
