@@ -201,6 +201,19 @@ if changed '^core/homepage/'; then
   log "homepage config changed -> restart homepage"
   docker compose restart homepage
 fi
+if changed '^ansible/olivetin/config\.yaml$'; then
+  # OliveTin (the Ansible web panel) runs natively, not in compose. Publishing the new config
+  # hot-reloads it; no restart, so a playbook launched from the panel keeps running.
+  if [ -d /var/lib/olivetin ]; then
+    log "olivetin config changed -> publish it"
+    ansible/olivetin/sync-config.sh || log "WARN: olivetin config sync failed"
+  else
+    log "olivetin not installed here -> run ansible/playbooks/bootstrap-hub.yml"
+  fi
+fi
+if changed '^ansible/roles/olivetin/'; then
+  log "NOTE: olivetin role changed -> apply it by hand (needs sudo): cd ansible && ./run.sh playbooks/bootstrap-hub.yml"
+fi
 
 # ── TrueNAS (NAS) — auto-apply the matching Ansible tags for whatever changed ────────
 # The NAS is deployed FROM this hub via ansible/run.sh (playbooks/bootstrap-truenas.yml), not by

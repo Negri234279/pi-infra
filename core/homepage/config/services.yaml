@@ -115,6 +115,14 @@
         ping: 192.168.1.4
 
 - Cómputo:
+    # Panel web de Ansible. Corre NATIVO en el rpi5 (systemd, sin contenedor), de ahí la IP
+    # LAN en el siteMonitor. Privado: solo LAN/VPN y con login. Ver ansible/olivetin/.
+    - Ansible (OliveTin):
+        icon: olivetin.png
+        href: https://ansible.negri.es
+        description: Ejecutar playbooks
+        siteMonitor: http://192.168.1.7:1337/readyz
+
     # Servidor Proxmox VE (10900KF). El panel web se publica por NPM en
     # pve-web.negri.es (→ 192.168.1.14:8006). El widget nativo `proxmox` lee la API
     # con su PROPIO token de solo lectura (homepage@pve!homepage, distinto del que usa

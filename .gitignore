@@ -7,6 +7,8 @@ apps/**/*.env
 hosts/**/*.env
 # Ansible run.sh Grafana-annotation creds (ships .env.local.example; real one local).
 ansible/.env.local
+# OliveTin panel login (ships olivetin.env.example; written by olivetin/set-password.sh).
+ansible/olivetin/olivetin.env
 # Uptime Kuma runtime data on the rpi3 (SQLite DB + monitors) — generated, never commit.
 hosts/rpi3/data/
 

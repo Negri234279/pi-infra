@@ -1,0 +1,81 @@
+---
+# Install OliveTin natively on the hub and point it at the panel config in this repo
+# (ansible/olivetin/). Native rather than a container so it reuses the hub's own ansible, SSH
+# keys and journal (run.sh → systemd-cat → Loki).
+
+- name: Look up the owner of the clone
+  ansible.builtin.stat:
+    path: "{{ olivetin_ansible_dir }}"
+  register: olivetin_clone
+
+- name: Refuse to run the panel as root
+  ansible.builtin.assert:
+    that: olivetin_clone.stat.pw_name != 'root'
+    fail_msg: "{{ olivetin_ansible_dir }} belongs to root; the panel must run as a normal user."
+
+- name: Check the panel login file
+  ansible.builtin.stat:
+    path: "{{ olivetin_src_dir }}/olivetin.env"
+  register: olivetin_env
+
+- name: Fail if the panel login is missing
+  ansible.builtin.fail:
+    msg: "{{ olivetin_src_dir }}/olivetin.env not found. Run olivetin/set-password.sh first."
+  when: not olivetin_env.stat.exists
+
+- name: Read the home directory of the panel user
+  ansible.builtin.getent:
+    database: passwd
+    key: "{{ olivetin_clone.stat.pw_name }}"
+
+- name: Download the OliveTin package
+  ansible.builtin.get_url:
+    url: "{{ olivetin_deb_url }}"
+    dest: "/var/cache/olivetin-{{ olivetin_version }}.deb"
+    checksum: "{{ olivetin_deb_checksum }}"
+    mode: "0644"
+
+- name: Install OliveTin
+  ansible.builtin.apt:
+    deb: "/var/cache/olivetin-{{ olivetin_version }}.deb"
+  notify: Restart OliveTin
+
+- name: Create the systemd drop-in directory
+  ansible.builtin.file:
+    path: /etc/systemd/system/OliveTin.service.d
+    state: directory
+    mode: "0755"
+
+- name: Run OliveTin from the repo as the clone's owner
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/OliveTin.service.d/pi-infra.conf
+    mode: "0644"
+    content: |
+      # Managed by Ansible (pi-infra, role olivetin).
+      [Service]
+      User={{ olivetin_clone.stat.pw_name }}
+      WorkingDirectory={{ olivetin_ansible_dir }}
+      EnvironmentFile={{ olivetin_src_dir }}/olivetin.env
+      # /var/lib/olivetin: published copy of config.yaml (see sync-config.sh) + login sessions.
+      StateDirectory=olivetin
+      StateDirectoryMode=0700
+      # systemd gives services a bare environment: Ansible needs a UTF-8 locale, and may be
+      # installed with pipx under ~/.local/bin.
+      Environment=LANG=C.UTF-8
+      Environment=PATH={{ olivetin_home }}/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+      ExecStartPre={{ olivetin_src_dir }}/sync-config.sh /var/lib/olivetin
+      ExecStart=
+      ExecStart=/usr/local/bin/OliveTin -configdir /var/lib/olivetin
+      # Nothing the panel runs needs root on the hub, so sudo is blocked from it.
+      NoNewPrivileges=true
+      RestartSec=5
+  vars:
+    olivetin_home: "{{ ansible_facts.getent_passwd[olivetin_clone.stat.pw_name][4] }}"
+  notify: Restart OliveTin
+
+- name: Enable and start OliveTin
+  ansible.builtin.systemd_service:
+    name: OliveTin
+    enabled: true
+    state: started
+    daemon_reload: true

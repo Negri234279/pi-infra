@@ -1,0 +1,7 @@
+domains:
+    # Servicios NATIVOS del hub rpi5 (sin contenedor, así que no se autodescubren por labels).
+    # OliveTin: panel de Ansible (ansible/olivetin/). Privado: controla toda la infraestructura.
+    - hostname: ansible.negri.es
+      visibility: private
+      forward: { scheme: http, host: 192.168.1.7, port: 1337 }
+      npm: { websockets: true }

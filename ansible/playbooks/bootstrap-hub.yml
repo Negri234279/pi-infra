@@ -1,0 +1,16 @@
+# Set up host-level services on the hub itself (the rpi5, the Ansible control node):
+#   1. olivetin — web panel to run these playbooks (https://ansible.negri.es). See
+#                 ansible/olivetin/README.md.
+#
+# Run it from a terminal, NOT from the panel: it restarts the panel, which would kill the run.
+# For the same reason it is not part of site.yml. Needs sudo (add -K if it asks for a password).
+#
+#   ./run.sh playbooks/bootstrap-hub.yml
+---
+- name: Bootstrap the hub
+  hosts: hub
+  become: true
+  gather_facts: true
+  roles:
+    - role: olivetin
+      tags: [olivetin]

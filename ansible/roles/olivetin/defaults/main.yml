@@ -1,0 +1,10 @@
+---
+# Pinned release; bump both together (checksum: `checksums.txt` of the GitHub release).
+olivetin_version: "3000.24.3"
+olivetin_deb_checksum: "sha256:01c9429b2da0890c0927440fd20aaf3310cc0e9392045d220bcafd9e7ad7d658"
+olivetin_deb_url: "https://github.com/OliveTin/OliveTin/releases/download/{{ olivetin_version }}/OliveTin_linux_arm64.deb"
+
+# The clone the playbooks run from: this one. OliveTin runs as the clone's owner (that user's SSH keys,
+# docker group and ansible), never as root.
+olivetin_ansible_dir: "{{ playbook_dir | dirname }}"
+olivetin_src_dir: "{{ olivetin_ansible_dir }}/olivetin"

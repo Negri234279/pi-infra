@@ -1,0 +1,282 @@
+# OliveTin — panel web para lanzar los playbooks de Ansible (https://ansible.negri.es).
+# Corre NATIVO en el rpi5 (rol `olivetin`, playbooks/bootstrap-hub.yml). Un cambio aquí se
+# aplica en caliente con el deploy (scripts/deploy.sh → ./sync-config.sh), sin reiniciar.
+#
+# Al añadir un playbook, un tag o una variable a Ansible, añádelo también aquí.
+# Los formularios pasan por ./play.sh, que valida los valores y muestra el comando equivalente.
+# Referencia de flags y puesta en marcha: ./README.md
+
+listenAddressSingleHTTPFrontend: 0.0.0.0:1337
+webUIDir: /var/www/olivetin
+logLevel: INFO # deja en el journal (→ Loki) quién lanza cada acción
+pageTitle: Ansible · pi-infra
+showNewVersions: false
+defaultPopupOnStart: execution-dialog
+
+# ── Acceso: sin login no se ve ni se ejecuta nada ───────────────────────────────
+authRequireGuestsToLogin: true
+authLocalUsers:
+  enabled: true
+  users:
+    - username: negri
+      usergroup: admins
+      password: "${{ OLIVETIN_PASSWORD_HASH }}" # olivetin.env (gitignored) ← ./set-password.sh
+accessControlLists:
+  - name: admins
+    matchUsergroups: [admins]
+    addToEveryAction: true
+    permissions: { view: true, exec: true, logs: true, kill: true }
+    policy: { showDiagnostics: true, showLogList: true, showVersionNumber: true }
+defaultPolicy: { showDiagnostics: false, showLogList: false, showVersionNumber: false }
+security:
+  # La cookie de sesión solo viaja por HTTPS: el login funciona en https://ansible.negri.es,
+  # no en http://192.168.1.7:1337.
+  forceSecureCookies: true
+
+# Un solo playbook a la vez; los demás esperan en cola.
+actionGroups:
+  ansible:
+    maxConcurrent: 1
+    queueSize: 5
+
+actions:
+  # ── Playbooks ─────────────────────────────────────────────────────────────────
+  - title: NAS · bootstrap-truenas
+    id: nas
+    icon: "💾"
+    groups: [ansible]
+    timeout: 7200
+    exec: [olivetin/play.sh, bootstrap-truenas, --mode, "{{ mode }}", --tags, "{{ tags }}", --set, "{{ vars }}", --verbosity, "{{ verbosity }}"]
+    arguments:
+      - name: mode
+        title: Modo
+        description: "Sin --check: los roles del NAS leen la salida de comandos que ese modo se salta, y fallarían."
+        default: preview
+        choices: &modes
+          - { value: preview, title: "Ver qué tareas correrían, sin tocar nada (--list-tasks)" }
+          - { value: diff, title: "APLICAR mostrando los cambios en ficheros (--diff)" }
+          - { value: apply, title: "APLICAR" }
+      - name: tags
+        title: Tags (--tags)
+        description: "Ninguno = toda la observabilidad. Los marcados con ★ son opt-in: solo corren si los eliges."
+        type: checklist
+        choices:
+          - { value: observability, title: "observability — los cinco roles siguientes" }
+          - { value: reporting, title: "reporting — exporter de métricas de TrueNAS (netdata)" }
+          - { value: docker, title: "docker — stack Docker de monitorización" }
+          - { value: disk_inventory, title: "disk_inventory — mapa de discos y bahías" }
+          - { value: metrics_pusher, title: "metrics_pusher — envío de métricas propias" }
+          - { value: syslog, title: "syslog — logs del sistema a Loki" }
+          - { value: rescan, title: "★ rescan — redetectar discos tras un hot-swap" }
+          - { value: media, title: "★ media — Jellyfin, *arr y descargas" }
+          - { value: nextcloud, title: "★ nextcloud — Drive privado" }
+          - { value: backup, title: "★ backup — destino NFS de las copias de la Pi" }
+          - { value: fan, title: "★ fan — curva de ventiladores" }
+          - { value: apps-snapshots, title: "★ apps-snapshots — snapshots ZFS del pool apps" }
+          - { value: apps-replication, title: "★ apps-replication — réplica de apps a tank" }
+      - name: vars
+        title: Actualizar imágenes Docker (-e)
+        description: Solo tiene efecto junto al tag de su stack.
+        type: checklist
+        choices:
+          - { value: "truenas_compose_pull=true", title: "Monitorización (truenas_compose_pull, tag docker)" }
+          - { value: "truenas_media_pull=true", title: "Media (truenas_media_pull, tag media)" }
+          - { value: "truenas_nextcloud_pull=true", title: "Nextcloud (truenas_nextcloud_pull, tag nextcloud)" }
+      - &verbosity
+        name: verbosity
+        title: Detalle de la salida
+        default: "0"
+        choices:
+          - { value: "0", title: Normal }
+          - { value: "1", title: "-v — resultado de cada tarea" }
+          - { value: "2", title: "-vv" }
+          - { value: "3", title: "-vvv — conexiones SSH" }
+          - { value: "4", title: "-vvvv — depuración de conexión" }
+
+  - title: Proxmox · bootstrap-pve
+    id: pve
+    icon: "🖥️"
+    groups: [ansible]
+    timeout: 7200
+    exec: [olivetin/play.sh, bootstrap-pve, --mode, "{{ mode }}", --tags, "{{ tags }}", --verbosity, "{{ verbosity }}"]
+    arguments:
+      - name: mode
+        title: Modo
+        default: preview
+        choices:
+          - { value: preview, title: "Ver qué tareas correrían, sin tocar nada (--list-tasks)" }
+          - { value: check, title: "Simular en el host (--check --diff) — pensado para postinstall" }
+          - { value: diff, title: "APLICAR mostrando los cambios en ficheros (--diff)" }
+          - { value: apply, title: "APLICAR" }
+      - name: tags
+        title: Tags (--tags)
+        description: "Ninguno = TODO, incluido el dist-upgrade de postinstall."
+        type: checklist
+        choices:
+          - { value: postinstall, title: "postinstall — repos, dist-upgrade, paquetes base, zona horaria" }
+          - { value: observability, title: "observability — los tres roles siguientes" }
+          - { value: node_exporter, title: "node_exporter — métricas del host" }
+          - { value: pve_exporter, title: "pve_exporter — LXC con el exporter de Proxmox" }
+          - { value: api_token, title: "api_token — tokens de solo lectura (si crea el de Homepage, lo imprime en el log)" }
+          - { value: coolercontrol, title: "coolercontrol — driver y panel de ventiladores (alias: fans)" }
+      - *verbosity
+
+  - title: VM dev · provision-dev-vm
+    id: dev-vm
+    icon: "🧑‍💻"
+    groups: [ansible]
+    timeout: 7200
+    exec: [olivetin/play.sh, provision-dev-vm, --mode, "{{ mode }}", --tags, "{{ tags }}", --verbosity, "{{ verbosity }}"]
+    arguments:
+      - name: mode
+        title: Modo
+        default: preview
+        choices: *modes
+      - name: tags
+        title: Tags (--tags)
+        description: "Ninguno = plantilla, VM y configuración. No toca una plantilla o VM que ya existan."
+        type: checklist
+        choices:
+          - { value: template, title: "template — plantilla cloud-init de Ubuntu 24.04" }
+          - { value: vm, title: "vm — clonar y arrancar la VM" }
+          - { value: workstation, title: "workstation — Docker, fnm/Node y herramientas en la VM" }
+      - *verbosity
+
+  - title: Todo · site
+    id: site
+    icon: "🌐"
+    groups: [ansible]
+    timeout: 14400
+    exec: [olivetin/play.sh, site, --mode, "{{ mode }}", --verbosity, "{{ verbosity }}"]
+    arguments:
+      - name: mode
+        title: Modo
+        description: "bootstrap-pve + bootstrap-truenas completos, incluido el dist-upgrade de Proxmox."
+        default: preview
+        choices: *modes
+      - *verbosity
+
+  # ── Destructivos: botón propio, con confirmación ──────────────────────────────
+  - title: Recrear la VM dev (BORRA sus datos)
+    id: dev-vm-recreate
+    icon: "🧨"
+    groups: [ansible]
+    timeout: 7200
+    exec: [olivetin/play.sh, provision-dev-vm, --mode, apply, --set, '["dev_vm_recreate=true"]']
+    arguments:
+      - type: confirmation
+        title: "Entiendo que se destruye la VM dev y todo lo que no esté en git (dev_vm_recreate)"
+
+  - title: Reconstruir la plantilla de la VM dev
+    id: dev-template-rebuild
+    icon: "♻️"
+    groups: [ansible]
+    timeout: 7200
+    exec: [olivetin/play.sh, provision-dev-vm, --mode, apply, --tags, '["template"]', --set, '["dev_vm_rebuild_template=true"]']
+    arguments:
+      - type: confirmation
+        title: "Destruir la plantilla actual y crearla de nuevo; la VM dev no se toca (dev_vm_rebuild_template)"
+
+  # ── Consulta y mantenimiento ──────────────────────────────────────────────────
+  - title: Ping a los hosts
+    id: ping
+    icon: "📡"
+    timeout: 120
+    exec: [ansible, "{{ group }}", -m, ping]
+    arguments:
+      - name: group
+        title: Grupo del inventario
+        default: all
+        choices:
+          - { value: all, title: Todos }
+          - { value: hub, title: "hub — rpi5" }
+          - { value: proxmox, title: "proxmox — pve" }
+          - { value: nas, title: "nas — truenas" }
+          - { value: dev, title: "dev — dev-vm" }
+          - { value: satellites, title: "satellites — rpi3" }
+
+  - title: Ver el inventario
+    id: inventory
+    icon: "🗂️"
+    timeout: 60
+    exec: [ansible-inventory, --graph]
+
+  - title: Inspeccionar un playbook
+    id: inspect
+    icon: "🔎"
+    timeout: 120
+    exec: [ansible-playbook, "playbooks/{{ playbook }}.yml", "{{ what }}"]
+    arguments:
+      - name: playbook
+        title: Playbook
+        choices:
+          - { value: bootstrap-truenas }
+          - { value: bootstrap-pve }
+          - { value: provision-dev-vm }
+          - { value: bootstrap-hub }
+          - { value: site }
+      - name: what
+        title: Qué mostrar
+        choices:
+          - { value: "--list-tags", title: "Tags disponibles (--list-tags)" }
+          - { value: "--list-tasks", title: "Tareas (--list-tasks)" }
+          - { value: "--list-hosts", title: "Hosts afectados (--list-hosts)" }
+          - { value: "--syntax-check", title: "Validar la sintaxis (--syntax-check)" }
+
+  - title: Ayuda · flags de Ansible
+    id: help
+    icon: "📖"
+    timeout: 60
+    exec: ["{{ command }}", --help]
+    arguments:
+      - name: command
+        title: Comando
+        choices:
+          - { value: ansible-playbook }
+          - { value: ansible }
+          - { value: ansible-inventory }
+          - { value: ansible-galaxy }
+          - { value: ansible-doc }
+
+  - title: Ayuda · documentación de un módulo
+    id: module-doc
+    icon: "📚"
+    timeout: 60
+    exec: [ansible-doc, "{{ module }}"]
+    arguments:
+      - name: module
+        title: Módulo
+        type: "regex:^[a-z0-9_]+(\\.[a-z0-9_]+)*$"
+        default: ansible.builtin.copy
+
+  - title: Instalar colecciones de Galaxy
+    id: galaxy
+    icon: "📦"
+    groups: [ansible]
+    timeout: 900
+    exec: [ansible-galaxy, collection, install, -r, requirements.yml]
+
+dashboards:
+  - title: Ansible
+    contents:
+      - title: Playbooks
+        type: fieldset
+        contents:
+          - title: NAS · bootstrap-truenas
+          - title: Proxmox · bootstrap-pve
+          - title: VM dev · provision-dev-vm
+          - title: Todo · site
+      - title: Consulta y mantenimiento
+        type: fieldset
+        contents:
+          - title: Ping a los hosts
+          - title: Ver el inventario
+          - title: Inspeccionar un playbook
+          - title: Ayuda · flags de Ansible
+          - title: Ayuda · documentación de un módulo
+          - title: Instalar colecciones de Galaxy
+      - title: Zona peligrosa
+        type: fieldset
+        contents:
+          - title: Recrear la VM dev (BORRA sus datos)
+          - title: Reconstruir la plantilla de la VM dev

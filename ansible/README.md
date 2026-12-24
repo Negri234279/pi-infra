@@ -16,6 +16,8 @@ ansible/
     site.yml               # everything
     bootstrap-pve.yml      # fresh Proxmox → into the stack
     provision-dev-vm.yml   # Ubuntu 24.04 dev VM on the pve node (VSCode Remote-SSH)
+    bootstrap-hub.yml      # host services on the rpi5 itself (OliveTin web panel)
+  olivetin/                # web panel to run all of this → olivetin/README.md
   roles/
     proxmox_postinstall/   # repos, nag, dist-upgrade, base pkgs, timezone
     node_exporter/         # native prometheus-node-exporter on the host (job node-pve)
@@ -25,7 +27,12 @@ ansible/
     dev_vm_template/       # build a cloud-init template from the Ubuntu 24.04 cloud image
     dev_vm/                # clone the template → the `dev` VM (cloud-init: user/key/IP)
     dev_workstation/       # inside the VM: Docker + fnm/Node 24 + dev tooling
+    olivetin/              # OliveTin on the hub (systemd), serving olivetin/config.yaml
 ```
+
+> **Web panel.** Every playbook, tag and flag below can also be run from
+> **https://ansible.negri.es** (LAN/VPN, login). Setup and flag reference:
+> [`olivetin/README.md`](olivetin/README.md).
 
 ## One-time: set up the control node (on the rpi5)
 
