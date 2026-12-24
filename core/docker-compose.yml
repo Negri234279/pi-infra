@@ -542,6 +542,9 @@ services:
     environment:
       # The image expects DISCORD_WEBHOOK; the repo standardizes on DN_DISCORD_WEBHOOK_URL
       - DISCORD_WEBHOOK=${DN_DISCORD_WEBHOOK_URL:-}
+      # Pin the mounted socket: env_file injects the whole .env, and a DOCKER_HOST there
+      # would silently override it ("Docker socket not available").
+      - DOCKER_HOST=unix:///var/run/docker.sock
     labels:
       - com.centurylinklabs.watchtower.enable=true
 
