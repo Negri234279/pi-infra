@@ -76,8 +76,11 @@ groups:
 
       # The *arr apps report health issues (indexer errors, no download client, root-folder missing…).
       # Often benign, so warning + a long `for`. Tighten/relax once you see what your setup reports.
+      # source="UpdateCheck" ("New update is available: vX") is excluded: the apps run linuxserver
+      # images and are updated by pulling the image (docker compose pull), never in-app, so that
+      # notice is not actionable here and re-fired this alert on every upstream release.
       - alert: ArrHealthIssues
-        expr: sum by (job) ({__name__=~"(sonarr|radarr|bazarr)_system_health_issues"}) > 0
+        expr: sum by (job) ({__name__=~"(sonarr|radarr|bazarr)_system_health_issues", source!="UpdateCheck"}) > 0
         for: 1h
         labels:
           severity: warning
